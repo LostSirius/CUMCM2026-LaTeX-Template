@@ -6,19 +6,30 @@
   <img alt="XeLaTeX" src="https://img.shields.io/badge/engine-XeLaTeX-008080">
   <img alt="TeX Live 2025" src="https://img.shields.io/badge/TeX%20Live-2025%2B-3D6117">
   <img alt="Overleaf" src="https://img.shields.io/badge/Overleaf-ready-47A141">
-  <img alt="CUMCM 2026" src="https://img.shields.io/badge/CUMCM-2026-1F4E79">
+  <a href="https://github.com/LostSirius/CUMCM2026-LaTeX-Template/actions/workflows/build.yml"><img alt="论文与 AI 详情编译状态" src="https://github.com/LostSirius/CUMCM2026-LaTeX-Template/actions/workflows/build.yml/badge.svg?branch=master"></a>
 </p>
 
 # CUMCM 2026 LaTeX 论文模板
 
-面向 2026 年全国大学生数学建模竞赛的非官方 LaTeX 论文模板。项目提供可直接填写的正式论文骨架、2026 年 AI 工具使用声明、支撑材料清单和独立的 AI 工具使用详情模板，并兼容本地 TeX Live 与 Overleaf。
+面向 2026 年全国大学生数学建模竞赛的非官方模板。论文和 AI 工具使用详情分别编译，可在 Overleaf 或本地 TeX Live 使用。
+
+**[下载完整 ZIP](https://github.com/LostSirius/CUMCM2026-LaTeX-Template/archive/refs/heads/master.zip)** · [Overleaf 设置](#overleaf-使用) · [本地编译](#本地使用) · [提交前检查](#提交前检查清单) · [常见问题](#常见问题)
 
 > [!WARNING]
-> **本模板必须使用 XeLaTeX，不能使用 pdfLaTeX。**
-> Overleaf 导入后请立即打开 **Menu → Compiler → XeLaTeX**，并将 **Main document** 设为 `paper.tex`。如果日志第一行出现 `This is pdfTeX` 或 `preloaded format=pdflatex`，说明编译器尚未切换。
+> 选择 **XeLaTeX**，将主文件设为 [`paper.tex`](paper.tex)。如果日志出现 `This is pdfTeX`，请切换编译器后重新编译。
 
-> [!IMPORTANT]
-> 本项目不是全国大学生数学建模竞赛组委会官方模板，不代表组委会或任何赛区认可。提交前必须以[官网最新通知](https://www.mcm.edu.cn/)和所在赛区要求为准。
+## 第一次编译
+
+1. **先看默认版式。** 将完整 ZIP 上传到 Overleaf，或解压后在项目根目录运行 `latexmk -xelatex paper.tex`。打开 `paper.pdf`，检查第一页是否为题目、摘要和关键词，页脚是否从 1 开始。
+2. **填写正文。** 在 [论文主文件](paper.tex) 中替换题目、摘要、各节示例和附录清单。定稿前搜索 `论文题目`、`替换为` 和 `problem1.py`，逐项检查是否残留示例。
+3. **核对 AI 声明。** 默认示例使用 `\CumcmAINotUsed`。如实际使用了 AI，请按[声明说明](#ai-工具使用声明)改写，并单独填写和编译[使用详情](templates/AI工具使用详情.tex)。详情 PDF 随支撑材料提交。
+
+| 论文首页 | 模型与结果表 | AI 使用详情（独立文件） |
+| :---: | :---: | :---: |
+| [![标题、摘要、关键词及页码 1](assets/preview-abstract.png)](assets/preview-abstract.png) | [![公式、结果表与章节标题](assets/preview-model.png)](assets/preview-model.png) | [![工具信息与人工核验记录](assets/preview-ai.png)](assets/preview-ai.png) |
+| [摘要写法](#开始写论文) | [公式与符号](#公式与符号) | [详情源码](templates/AI工具使用详情.tex) |
+
+点击样张可放大查看。以上页面由仓库中的示例文件使用 XeLaTeX 编译。提交前请以[竞赛官网最新通知](https://www.mcm.edu.cn/)和所在赛区要求为准。
 
 ## 主要特性
 
@@ -73,7 +84,7 @@
 
 ## Overleaf 使用
 
-1. 在 GitHub 项目页选择 **Code → Download ZIP**。
+1. [下载完整 ZIP](https://github.com/LostSirius/CUMCM2026-LaTeX-Template/archive/refs/heads/master.zip)，保留压缩包中的目录结构。
 2. 登录 [Overleaf](https://www.overleaf.com/)。
 3. 选择 **New Project → Upload Project**，上传整个 ZIP。
 4. 在 **Menu** 中将 **Main document** 设为 `paper.tex`。
@@ -89,7 +100,7 @@ This is pdfTeX ... preloaded format=pdflatex
 XeTeX is required to compile this document.
 ```
 
-这不是模板损坏，而是 Overleaf 仍在使用 pdfLaTeX。按上述步骤切换到 XeLaTeX 即可。
+这表示 Overleaf 仍在使用 pdfLaTeX。按上述步骤切换到 XeLaTeX 即可。
 
 共享协作时，点击 Overleaf 右上角 **Share**，使用邮件邀请或创建可编辑链接。建议三名队员分工编辑不同章节，合并前统一检查符号、单位和引用。
 
@@ -113,10 +124,13 @@ latexmk -c paper.tex
 
 ## 开始写论文
 
-只需编辑 `paper.tex`：
+在 [`paper.tex`](paper.tex) 中找到标题和摘要，保留中间的 `\begin{document}` 和 `\maketitle`。
 
 ```tex
 \title{论文题目}
+
+\begin{document}
+\maketitle
 
 \begin{abstract}
 概括背景、模型、方法和主要数值结论……
