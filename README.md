@@ -98,18 +98,18 @@ XeTeX is required to compile this document.
 推荐 TeX Live 2025 或更新版本：
 
 ```bash
-git clone <本仓库的 HTTPS 地址>
+git clone https://github.com/LostSirius/CUMCM2026-LaTeX-Template.git
 cd CUMCM2026-LaTeX-Template
 latexmk -xelatex paper.tex
 ```
 
-清理编译产物：
+默认生成的 `paper.pdf` 位于项目根目录。要保留 PDF 并清理中间文件，请运行：
 
 ```bash
-latexmk -C paper.tex
+latexmk -c paper.tex
 ```
 
-Windows PowerShell、Linux 和 macOS 的命令相同。中文源文件统一使用 UTF-8 编码。
+如需同时删除生成的 PDF，改用 `latexmk -C paper.tex`。Windows PowerShell、Linux 和 macOS 的命令相同。中文源文件统一使用 UTF-8 编码。
 
 ## 开始写论文
 
@@ -192,13 +192,13 @@ Windows PowerShell、Linux 和 macOS 的命令相同。中文源文件统一使�
 \CumcmAIUsed{语言润色、代码调试}
 ```
 
-使用 AI 时，还须编译：
+使用 AI 时，先按实际情况填写 `templates/AI工具使用详情.tex`，再从项目根目录编译：
 
 ```bash
 latexmk -xelatex "templates/AI工具使用详情.tex"
 ```
 
-将生成的 `templates/AI工具使用详情.pdf` 复制进支撑材料压缩包，不要放进论文正文。详情须写明：
+以上命令默认在**项目根目录**生成 `AI工具使用详情.pdf`。将它复制进支撑材料压缩包，不要放进论文正文。若使用 `latexmk -cd`，输出会在源文件所在的 `templates/` 目录。详情须写明：
 
 1. 工具名称、版本或型号；
 2. 具体使用目的和环节；
@@ -229,7 +229,7 @@ latexmk -xelatex "templates/AI工具使用详情.tex"
 - 删除 Word/Excel/PDF 的作者、公司和最后保存者元数据；
 - 截图应裁掉账号头像、系统用户名和本地文件路径；
 - PDF 属性中的 Author 应为空；
-- 生成 MD5 后不要再次打开或保存参赛文件，否则校验值会变化。
+- 生成 MD5 后保留原文件，提交前核对校验值。若重新编译、编辑或另存文件，请重新计算 MD5。
 
 本仓库示例不含真实身份数据，PDF 元数据的作者字段也被留空。
 
