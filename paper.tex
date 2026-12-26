@@ -12,6 +12,9 @@
 \makeatletter
 \def\input@path{{style/}}
 \makeatother
+% 论文和 AI 使用详情共用 TeX Live 自带的中文字体，避免在 Windows 上缺少粗体字形。
+% 如需由系统自动选择中文字体，注释下一行并检查编译日志与分页。
+\PassOptionsToPackage{fontset=fandol}{ctex}
 \documentclass[withoutpreface,bwprint]{cumcmthesis}
 \usepackage{cumcm2026}
 \usepackage{bm}

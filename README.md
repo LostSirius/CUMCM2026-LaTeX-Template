@@ -39,7 +39,7 @@
 - 提供问题重述、模型假设、符号说明、分问求解、检验、评价和附录骨架。
 - 附录预留支撑材料文件列表和完整源程序位置。
 - 提供独立的 `templates/AI工具使用详情.tex`，用于生成支撑材料中的说明 PDF。
-- Windows 优先使用 Times New Roman/Arial；Overleaf/Linux 自动回退到 TeX Gyre 字体。
+- 论文和 AI 详情默认使用 TeX Live 自带的 Fandol 中文字体。论文西文优先使用 Times New Roman / Arial，缺少时回退到 TeX Gyre。
 - 使用 `listings` 展示代码，无需 Python、Pygments 或 `shell-escape`。
 
 ## 2026 年硬性规范速查
@@ -283,7 +283,9 @@ python tools/check_submission.py
 
 ### Overleaf 报 `font not found`
 
-确认编译器为 XeLaTeX。文档类会在 Windows 字体不可用时自动回退到 TeX Gyre 字体，中文使用 TeX Live 自带的 Fandol 字体。
+先确认编译器为 XeLaTeX。正文和 AI 详情共用 Fandol 中文字体，让章节标题和表题在 Windows 上也能正确显示粗体。西文字体会按可用情况回退到 TeX Gyre。
+
+若个别生僻字出现缺字提示，可注释 `\PassOptionsToPackage{fontset=fandol}{ctex}` 所在行，让正文使用系统默认中文字体。切换字体后，请重新编译，检查缺字、标题字重、摘要页和正文分页。
 
 ### 摘要超过一页
 
