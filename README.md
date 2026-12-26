@@ -21,7 +21,7 @@
 ## 第一次编译
 
 1. **先看默认版式。** 将完整 ZIP 上传到 Overleaf，或解压后在项目根目录运行 `latexmk -xelatex paper.tex`。打开 `paper.pdf`，检查第一页是否为题目、摘要和关键词，页脚是否从 1 开始。
-2. **填写正文。** 在 [论文主文件](paper.tex) 中替换题目、摘要、各节示例和附录清单。定稿前搜索 `论文题目`、`替换为` 和 `problem1.py`，逐项检查是否残留示例。
+2. **填写正文。** 在 [论文主文件](paper.tex) 中替换题目、摘要、各节示例和附录清单。定稿前运行[模板残留检查](#先查模板残留)，或搜索 `论文题目`、`替换为` 和 `problem1.py`，逐项检查是否残留示例。
 3. **核对 AI 声明。** 默认示例使用 `\CumcmAINotUsed`。如实际使用了 AI，请按[声明说明](#ai-工具使用声明)改写，并单独填写和编译[使用详情](templates/AI工具使用详情.tex)。详情 PDF 随支撑材料提交。
 
 | 论文首页 | 模型与结果表 | AI 使用详情（独立文件） |
@@ -77,6 +77,7 @@
 ├── templates/
 │   └── AI工具使用详情.tex     # 使用 AI 时单独编译
 ├── figures/                   # 论文图片
+├── tools/check_submission.py  # 可选的提交前源码检查
 ├── assets/                    # README 项目视觉资源
 ├── docs/                      # 来源、更新记录和贡献说明
 └── .github/workflows/         # Linux + XeLaTeX 自动编译
@@ -248,6 +249,20 @@ latexmk -xelatex "templates/AI工具使用详情.tex"
 本仓库示例不含真实身份数据，PDF 元数据的作者字段也被留空。
 
 ## 提交前检查清单
+
+### 先查模板残留
+
+在项目根目录用 Python 3.8 或更新版本运行[检查脚本](tools/check_submission.py)。它只用标准库，不联网、不改写源文件。编译 LaTeX 无需安装 Python。
+
+```bash
+python tools/check_submission.py
+```
+
+脚本标出文件名和行号，便于定位示例文字、未清空的身份字段、目录命令和 AI 声明位置，不打印字段内容。启用 `\CumcmAIUsed{...}` 后会同时读取 `templates/AI工具使用详情.tex`。如已改名，可运行 `python tools/check_submission.py my-paper.tex --ai-details my-details.tex`。
+
+原始模板含示例，首次运行返回 `1` 属正常现象。`0` 表示未命中内置规则，`1` 表示有待核对项，`2` 表示参数或文件读取错误。脚本按模板中的常用写法匹配，不展开宏或 `\input` 文件，也无法验证声明真实性、匿名性或参赛资格。请根据实际情况填写声明。
+
+### 再核对最终文件
 
 - [ ] PDF 第一页是题目、摘要和关键词，且摘要原则上不超过一页
 - [ ] 没有承诺书、编号专用页和目录
