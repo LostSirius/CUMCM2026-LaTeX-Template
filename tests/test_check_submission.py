@@ -92,6 +92,77 @@ class PreflightTests(unittest.TestCase):
             path.write_bytes(b"\xff")
             self.assertEqual(self.run_cli(path)[0], 2)
 
+    def test_chapters_preserve_tex_order_and_source_locations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "chapters").mkdir()
+            paper = root / "paper.tex"
+            paper.write_text(PAPER.replace(r"\CumcmAINotUsed", r"\input{chapters/结论}"), encoding="utf8")
+            chapter = root / "chapters" / "结论.tex"
+            chapter.write_text("% comment\n\\include{chapters/声明.tex}\n", encoding="utf8")
+            item = root / "chapters/声明.tex"
+            item.write_text("\\CumcmAINotUsed\n\\schoolname{PRIVATE}\n", encoding="utf8")
+            code, output = self.run_cli(paper)
+            self.assertEqual(code, 1)
+            self.assertIn("chapters/声明.tex:2", output)
+            self.assertNotIn("PRIVATE", output)
+            self.assertNotIn("只启用一个", output)
+            item.write_text(r"\CumcmAINotUsed", encoding="utf8")
+            self.assertEqual(self.run_cli(paper)[0], 0)
+
+    def test_include_examples_and_comments_are_not_followed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paper = Path(directory) / "paper.tex"
+            paper.write_text(PAPER + r"""
+% \input{not-found}
+\verb|\include{secret}|
+\begin{lstlisting}
+\input{missing}
+\end{lstlisting}
+""", encoding="utf8")
+            self.assertEqual(self.run_cli(paper)[0], 0)
+
+    def test_literal_percent_does_not_hide_later_input(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paper = Path(directory) / "paper.tex"
+            paper.write_text(PAPER + r"\verb|10%| \input{appendix}", encoding="utf8")
+            self.assertEqual(self.run_cli(paper)[0], 2)
+            (paper.parent / "appendix.tex").write_text(r"\schoolname{PRIVATE}", encoding="utf8")
+            code, output = self.run_cli(paper)
+            self.assertEqual(code, 1)
+            self.assertIn("appendix.tex:1", output)
+            self.assertNotIn("PRIVATE", output)
+
+    def test_line_break_before_input_text_is_not_a_file_reference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paper = Path(directory) / "paper.tex"
+            paper.write_text(PAPER + r"\\input data", encoding="utf8")
+            self.assertEqual(self.run_cli(paper)[0], 0)
+
+    def test_unresolvable_includes_are_not_clean(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paper = Path(directory) / "paper.tex"
+            for target in ("", "paper", "absent", "../outside", "/outside.tex",
+                           r"C:\outside.tex", r"\folder/file", "readme.md"):
+                with self.subTest(target=target):
+                    paper.write_text(PAPER + "\n\\input{" + target + "}", encoding="utf8")
+                    code, output = self.run_cli(paper)
+                    self.assertEqual(code, 2)
+                    self.assertIn("paper.tex:", output)
+
+    def test_declaration_in_input_requests_the_details(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paper = root / "paper.tex"
+            paper.write_text(PAPER.replace(r"\CumcmAINotUsed", r"\input claim"), encoding="utf8")
+            (root / "claim.tex").write_text(r"\CumcmAIUsed{算法讨论}", encoding="utf8")
+            self.assertEqual(self.run_cli(paper)[0], 2)
+            (root / "details.tex").write_text(r"\input{usage}", encoding="utf8")
+            (root / "usage.tex").write_text("请填写版本号", encoding="utf8")
+            code, output = self.run_cli(paper, "--ai-details", root / "details.tex")
+            self.assertEqual(code, 1)
+            self.assertIn("usage.tex:1", output)
+
 
 if __name__ == "__main__":
     unittest.main()

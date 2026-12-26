@@ -1,7 +1,7 @@
 """Read-only preflight for this template's electronic submission sources."""
 
 import argparse
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import sys
 from typing import NamedTuple
@@ -34,18 +34,25 @@ AI_EXAMPLES = (
 )
 LITERAL = re.compile(
     r"\\begin\{(lstlisting|verbatim\*?|minted)\}.*?\\end\{\1\}"
-    r"|\\verb\*?([^a-zA-Z\s]).*?\2",
+    r"|\\verb\*?([^a-zA-Z\s])[^\n]*?\2",
     re.S,
 )
 
 
 def without_comments(line):
     """A percent sign starts a comment after an even number of backslashes."""
-    escaped = False
-    for index, char in enumerate(line):
-        if char == "%" and not escaped:
+    if "%" not in line:
+        return line
+    index = 0
+    while index < len(line):
+        if line[index] == "%":
             return line[:index]
-        escaped = char == "\\" and not escaped
+        if line[index] == "\\":
+            # A percent inside \verb|...| must not hide subsequent commands.
+            literal = LITERAL.match(line, index)
+            index = literal.end() if literal else index + 2
+        else:
+            index += 1
     return line
 
 
@@ -96,6 +103,81 @@ def check(source, *, details=False):
     return sorted(findings), any(m.group(1) == "Used" for m in declarations)
 
 
+# Resolve only static TeX source paths. Never invoke TeX or expand macros here.
+INPUT = re.compile(r"\\(?:include|input)(?![a-zA-Z@])\s*(?:\{([^{}]*)\}|([^\s{}]+))?")
+MAX_DEPTH = 24
+MAX_FILES = 256
+MAX_BYTES = 8 * 1024 * 1024
+
+
+class SourceError(Exception):
+    """A file cannot be checked completely, so never report a clean result."""
+
+
+def load_document(entry):
+    """Flatten included chapters in TeX order, keeping each original line location."""
+    root = entry.resolve().parent
+    pieces, origins, visited = [], [], set()
+    total = loads = 0
+
+    def append(fragment, path, line):
+        pieces.append(fragment)
+        origins.append((path, line))
+
+    def visit(path, stack, caller):
+        nonlocal total, loads
+        try:
+            real = path.resolve()
+            name = real.relative_to(root).as_posix()
+        except (ValueError, OSError, RuntimeError) as error:
+            raise SourceError(f"{caller} 引用超出项目目录或无法解析。") from error
+        if real in stack:
+            raise SourceError(f"{caller} 检测到循环引用。")
+        if len(stack) >= MAX_DEPTH or loads >= MAX_FILES:
+            raise SourceError(f"{caller} 引用层级或文件数量超过检查上限。")
+        loads += 1
+        try:
+            if not real.is_file():
+                raise SourceError(f"{caller} 无法读取 {name}，请核对文件路径。")
+            with real.open("rb") as stream:
+                raw = stream.read(MAX_BYTES - total + 1)
+            total += len(raw)
+            if total > MAX_BYTES:
+                raise SourceError(f"{caller} 源码总量超过 8 MiB。")
+            source = raw.decode("utf-8-sig")
+        except (OSError, UnicodeError) as error:
+            raise SourceError(f"{name} 无法读取，请检查路径、权限与 UTF-8 编码。") from error
+        visited.add(real)
+        lines = [without_comments(s) for s in source.splitlines()]
+        # Mask code samples at equal width only when looking for includes.
+        visible = LITERAL.sub(
+            lambda m: re.sub(r"[^\n]", " ", m.group()), "\n".join(lines)
+        ).split("\n")
+        for number, (line, masked) in enumerate(zip(lines, visible), 1):
+            # A line break followed by the word "input" is not a TeX command.
+            masked = masked.replace("\\\\", "  ")
+            start = 0
+            for token in INPUT.finditer(masked):
+                append(line[start:token.start()], name, number)
+                location = f"{name}:{number}"
+                # Read the exact path from the original source, never a masked value.
+                left, right = token.span(1 if token.group(1) is not None else 2)
+                target = line[left:right].strip()
+                relative = Path(target)
+                if (not target or PureWindowsPath(target).anchor
+                        or any(ch in target for ch in "\\#~$%:\x00")
+                        or relative.suffix.lower() not in ("", ".tex")):
+                    raise SourceError(f"{location} 仅支持项目内的静态 .tex 引用，请人工核对。")
+                if not relative.suffix:
+                    relative = Path(target + ".tex")
+                visit(root / relative, stack + (real,), location)
+                start = token.end()
+            append(line[start:], name, number)
+
+    visit(entry, (), entry.name)
+    return "\n".join(pieces), origins, visited
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="本地检查模板示例、匿名字段和 AI 声明，不修改文件。"
@@ -105,28 +187,32 @@ def main(argv=None):
     args = parser.parse_args(argv)
     paper = args.paper
 
+    seen = set()
+
     def inspect(path, details=False):
-        source = path.read_text(encoding="utf-8-sig")
+        source, origins, files = load_document(path)
+        seen.update(files)
         findings, used = check(source, details=details)
         for item in findings:
-            print(f"{path.name}:{item.line}  {item.message}")
+            name, line = origins[item.line - 1] if item.line and origins else (path.name, 0)
+            print(f"{name}:{line}  {item.message}")
         return len(findings), used
 
-    path = paper
-    files = 1
     try:
         count, used = inspect(paper)
         if used or args.ai_details:
             path = args.ai_details or paper.parent / "templates" / "AI工具使用详情.tex"
             extra, _ = inspect(path, details=True)
             count += extra
-            files += 1
-    except (OSError, UnicodeError):
-        print(f"{path.name} 无法读取，请检查路径、权限与 UTF-8 编码。", file=sys.stderr)
+    except SourceError as error:
+        print(error, file=sys.stderr)
+        return 2
+    except (ValueError, OSError, RuntimeError):
+        print("无法解析源文件路径，请检查目录和链接。", file=sys.stderr)
         return 2
     print(
-        f"已检查 {files} 个源文件，发现 {count} 处待核对。"
-        "请另查分章文件、成品 PDF、文件属性和支撑材料。"
+        f"已检查 {len(seen)} 个源文件，发现 {count} 处待核对。"
+        "请另查动态引用、成品 PDF、文件属性和支撑材料。"
     )
     return 1 if count else 0
 
